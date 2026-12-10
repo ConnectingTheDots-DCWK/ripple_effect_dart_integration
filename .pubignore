@@ -15,8 +15,6 @@ pubspec.lock
 /.pre-commit-config.yaml
 /scripts/
 /tool/generate/
-/tool/trufflehog/
-/tool/pre_push.sh
 /CLAUDE.md
 /SECURITY.md
 

@@ -67,12 +67,11 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main."; exit 1; }
       - run: bash scripts/pin-engine.sh --verify
       - run: dart pub get
-      - name: Read the pinned Node version
-        id: node
-        run: echo "version=$(bash scripts/mise_pin.sh node)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v7
+      # Node at mise.toml's version, the one the hook's web leg runs.
+      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
-          node-version: ${{ steps.node.outputs.version }}
+          version: 2026.10.2
+          install_args: node
       - run: dart run tool/engine.dart fetch --conformance --web
       - run: |
           (cd tool/web && npm ci --ignore-scripts)
@@ -153,12 +152,11 @@ jobs:
           exit 1
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
-      - name: Read the pinned Node version
-        id: node
-        run: echo "version=$(bash scripts/mise_pin.sh node)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v7
+      # Node at mise.toml's version, the one the hook's web leg runs.
+      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
-          node-version: ${{ steps.node.outputs.version }}
+          version: 2026.10.2
+          install_args: node
       - run: dart pub get
       - run: dart run tool/engine.dart fetch --web
       - name: The web backend's engine files, which the package carries
