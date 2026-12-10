@@ -3,7 +3,8 @@
 # lowest SDK the package claims, the Flame example on an Android emulator, on
 # a Linux desktop, on macOS, and on an iOS simulator — plus the iOS device app
 # held to the pinned engine in both variants. Free GitHub runners: this
-# repository is public.
+# repository is public. Format, analysis and both suites are legs of
+# tool/check.sh, the pre-push hook's definition of green.
 
 name: Check
 
@@ -22,27 +23,36 @@ concurrency:
 
 jobs:
   format:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      # The formatter's output moves between SDK releases, so the check runs
-      # the one the maintainer's hook does: the Dart inside .fvmrc's Flutter,
-      # which setup-dart cannot read from there. Move the two together.
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.11.5
-      - run: dart pub get
-      - run: dart format --set-exit-if-changed --output=none .
-      - run: dart analyze --fatal-infos
-
-  # The archive as pub.dev's server reads it, which a dry run never asks.
-  pub-dev:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
+        with:
+          persist-credentials: false
+      # The formatter's output moves between SDK releases, so the check runs
+      # the one the maintainer's hook does: the Dart inside .fvmrc's Flutter,
+      # which setup-dart cannot read from there.
+      - name: Read the pinned Flutter version
+        id: fvm
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.fvm.outputs.version }}
+          channel: stable
+          cache: true
+      - run: dart pub get
+      - run: bash tool/check.sh format
+      - run: bash tool/check.sh analyze
+
+  # The archive as pub.dev's server reads it, which a dry run never asks.
+  pub-dev:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       # Node at mise.toml's version, the one the hook's web leg runs.
       - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
@@ -56,11 +66,13 @@ jobs:
       - run: bash tool/check-pub-dev.sh
 
   pin:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - name: The pin is the signed manifest's
         run: bash tool/pin-engine.sh --verify
       - name: The interop and the layout record are the header's
@@ -76,12 +88,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-latest]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-26]
         variant: [python, no-python]
         sdk: [stable]
         include:
           # The floor the pubspec claims: the first Dart with build hooks on.
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             variant: python
             sdk: 3.10.0
     name: test (${{ matrix.os }}, ${{ matrix.variant }}, ${{ matrix.sdk }})
@@ -90,16 +102,15 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ matrix.sdk }}
       - run: dart pub get
-      - run: dart run tool/engine.dart fetch --conformance
-      - if: matrix.variant == 'no-python'
-        run: dart run tool/variant.dart no-python
-      - run: dart test
+      - run: bash tool/check.sh test "$VARIANT"
         env:
-          RIPPLE_VARIANT: ${{ matrix.variant }}
+          VARIANT: ${{ matrix.variant }}
       - name: The example plays a story to its end
         run: |
           bundle="out/engine/$(jq -r .engine engine.json)/conformance/fixtures/the-choir/bundle"
@@ -109,10 +120,12 @@ jobs:
           grep -q 'The end: Morning' example.log
 
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -121,7 +134,7 @@ jobs:
         id: fvm
         shell: bash
         run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ steps.fvm.outputs.version }}
           channel: stable
@@ -140,7 +153,7 @@ jobs:
         # The test takes seconds once installed; an emulator that never lets
         # it start fails here rather than at the job's ceiling.
         timeout-minutes: 15
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           arch: x86_64
@@ -150,15 +163,17 @@ jobs:
           script: flutter test integration_test -d emulator-5554
 
   flame-desktop:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Read the pinned Flutter version
         id: fvm
         shell: bash
         run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ steps.fvm.outputs.version }}
           channel: stable
@@ -176,15 +191,17 @@ jobs:
           xvfb-run -a flutter test integration_test -d linux
 
   flame-macos:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Read the pinned Flutter version
         id: fvm
         shell: bash
         run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ steps.fvm.outputs.version }}
           channel: stable
@@ -197,15 +214,17 @@ jobs:
           flutter test integration_test -d macos
 
   ios:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Read the pinned Flutter version
         id: fvm
         shell: bash
         run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ steps.fvm.outputs.version }}
           channel: stable
@@ -235,7 +254,7 @@ jobs:
   # does, and the suite in Chrome and Firefox under both web compilers, in
   # both variants.
   web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -243,34 +262,35 @@ jobs:
         variant: [python, no-python]
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       # Node at mise.toml's version, the one the hook's web leg runs.
       - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
           version: 2026.10.2
           install_args: node
       - run: dart pub get
-      - run: dart run tool/engine.dart fetch --conformance --web
-      - name: The web backend's engine files
-        run: |
-          (cd tool/web && npm ci --ignore-scripts)
-          node tool/web/build.mjs
-      - run: dart run tool/variant.dart ${{ matrix.variant }}
       # Firefox, unlike Chrome, will not start headless without a display.
-      - run: xvfb-run -a dart test -p chrome,firefox --compiler dart2js,dart2wasm
+      - run: xvfb-run -a bash tool/check.sh web "$VARIANT"
+        env:
+          VARIANT: ${{ matrix.variant }}
+          RIPPLE_BROWSERS: chrome,firefox
 
   # The Flame example as a Flutter web app, under dart2js and --wasm, driven
   # to its ending in Chrome with the variant's define.
   flame-web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Read the pinned Flutter version
         id: fvm
         shell: bash
         run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ steps.fvm.outputs.version }}
           channel: stable
