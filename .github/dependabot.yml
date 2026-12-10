@@ -1,6 +1,12 @@
 # The workflows' actions, weekly and in one pull request, so a deprecation
 # (Node 20's, which this file arrived with) is a bump to review rather than a
-# warning in a run log.
+# warning in a run log. The prefix carries the whole commit convention head (it
+# ends in an emoji, so Dependabot adds no colon): "ci(deps): ⬆️ Bump ...".
+# Security updates are switched on in repository settings, not here.
+#
+# Left out on purpose: pub, because this is a library and raising its
+# constraints is a decision for a release, not a weekly bot; and npm for
+# tool/web, whose lockfile decides the web engine files the package ships.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,6 +14,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    open-pull-requests-limit: 3
     groups:
       actions:
         patterns: ["*"]
+    commit-message:
+      prefix: "ci(deps): ⬆️"
+    labels: [dependencies]
