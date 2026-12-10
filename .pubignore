@@ -13,7 +13,8 @@ pubspec.lock
 # The repository's own machinery, which a consumer never runs.
 /.github/
 /.pre-commit-config.yaml
-/scripts/
+/tool/*.sh
+/tool/pre_push.json
 /tool/generate/
 /CLAUDE.md
 /SECURITY.md

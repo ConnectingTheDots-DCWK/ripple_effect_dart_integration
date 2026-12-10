@@ -6,7 +6,7 @@
 # would, with the web engine generated into it, and runs pub-dev's own
 # reader over it at a pinned commit; any issue it reports fails.
 #
-#   scripts/check-pub-dev.sh
+#   tool/check-pub-dev.sh
 #
 # Needs Dart, git and the web engine already built (tool/web/build.mjs).
 set -euo pipefail

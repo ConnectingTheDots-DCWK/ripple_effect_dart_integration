@@ -53,7 +53,7 @@ jobs:
       - run: |
           (cd tool/web && npm ci --ignore-scripts)
           node tool/web/build.mjs
-      - run: bash scripts/check-pub-dev.sh
+      - run: bash tool/check-pub-dev.sh
 
   pin:
     runs-on: ubuntu-latest
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
       - name: The pin is the signed manifest's
-        run: bash scripts/pin-engine.sh --verify
+        run: bash tool/pin-engine.sh --verify
       - name: The interop and the layout record are the header's
         run: |
           sudo apt-get update -q && sudo apt-get install -yq clang libclang-dev
@@ -129,8 +129,8 @@ jobs:
       - run: flutter pub get
       - name: The APK carries the pinned engine, in both variants
         run: |
-          bash scripts/check-android.sh no-python
-          bash scripts/check-android.sh python
+          bash tool/check-android.sh no-python
+          bash tool/check-android.sh python
       - name: Let the emulator use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -215,11 +215,11 @@ jobs:
       # the pinned engine's iOS device build, in both variants. The simulator
       # slice the engine ships is arm64 only, so it is proved by the
       # integration test below rather than a fat `flutter build ios
-      # --simulator`; scripts/check-ios.sh says why.
+      # --simulator`; tool/check-ios.sh says why.
       - name: The iOS device app carries the pinned engine, in both variants
         run: |
-          bash scripts/check-ios.sh no-python
-          bash scripts/check-ios.sh python
+          bash tool/check-ios.sh no-python
+          bash tool/check-ios.sh python
       - name: The Flame example plays to its ending on a simulator
         run: |
           dart run tool/engine.dart fetch --conformance
