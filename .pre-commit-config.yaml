@@ -16,7 +16,9 @@ repos:
       # interop is generated (tool/generate) and never edited.
       - id: trailing-whitespace
         exclude: (\.md$|^lib/src/interop/)
+      # The platform runners are `flutter create`'s output, kept as written.
       - id: end-of-file-fixer
+        exclude: ^example/flame_player/(android|ios|linux|macos|windows|web)/
       - id: check-yaml
       - id: check-json
       - id: check-merge-conflict
