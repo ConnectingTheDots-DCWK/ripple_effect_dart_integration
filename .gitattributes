@@ -1,0 +1,32 @@
+# Line endings: LF everywhere, so checkouts on Windows match CI. Files whose
+# bytes another program compares or hashes are '-text' (never converted).
+* text=auto eol=lf
+
+# Scripts break on CRLF (the shebang) and must stay LF on Windows checkouts.
+*.sh text eol=lf
+*.bash text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Windows-native scripts need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets, listed explicitly so they are never converted or diffed as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.woff2 binary
+
+# Byte-compared files: the engine's signing key is decoded byte for byte by
+# tool/pin-engine.sh, and a converted line ending breaks the decode.
+engine-signing.pub -text
+# Generated files stay out of review diffs: tool/generate writes these.
+lib/src/interop/ripple.g.dart linguist-generated
+test/layout.g.dart linguist-generated
+test/layout.json linguist-generated

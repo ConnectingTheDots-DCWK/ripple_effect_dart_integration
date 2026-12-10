@@ -21,7 +21,7 @@ environment:
 
 # `hooks` and `code_assets` stay on 1.x: 2.x needs a `meta` newer than the
 # Flutter SDK pins, and pub then cannot resolve this package into a Flutter
-# app at all (CLAUDE.md, *Hooks 2.x cannot be resolved into a Flutter app*).
+# app at all (lib/src/CLAUDE.md, *Hooks 2.x cannot be resolved into a Flutter app*).
 dependencies:
   archive: ^4.0.7
   code_assets: ^1.0.0

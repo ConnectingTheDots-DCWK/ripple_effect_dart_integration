@@ -1,7 +1,7 @@
 # What `dart pub publish` leaves out. A .pubignore REPLACES .gitignore for
 # pub rather than adding to it, so everything .gitignore names is named here
 # again, with its leading `/` kept: an unanchored pattern matches at any
-# depth (CLAUDE.md, *.pubignore replaces .gitignore*).
+# depth.
 /out/
 .dart_tool/
 /build/
@@ -13,11 +13,11 @@ pubspec.lock
 # The repository's own machinery, which a consumer never runs.
 /.github/
 /.pre-commit-config.yaml
-/scripts/
+/tool/*.sh
+/tool/pre_push.json
 /tool/generate/
-/tool/trufflehog/
-/tool/pre_push.sh
-/CLAUDE.md
+# Agent docs sit beside the code they describe, at every depth.
+CLAUDE.md
 /SECURITY.md
 
 # The Flame example's builds and the campaign its prepare step copies in;

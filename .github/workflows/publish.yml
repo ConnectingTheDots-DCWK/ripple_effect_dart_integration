@@ -49,11 +49,13 @@ jobs:
   # Both ways in, before anything is tagged or uploaded: a suite that fails
   # leaves nothing behind.
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - name: The ref is main or the pubspec's tag, and the CHANGELOG has the version
         run: |
           version="$(sed -n 's/^version: //p' pubspec.yaml)"
@@ -65,14 +67,15 @@ jobs:
           grep -q "^## ${version}$" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## ${version}' section."; exit 1; }
           git fetch -q origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main."; exit 1; }
-      - run: bash scripts/pin-engine.sh --verify
+      - run: bash tool/pin-engine.sh --verify
       - run: dart pub get
-      - name: Read the pinned Node version
-        id: node
-        run: echo "version=$(bash scripts/mise_pin.sh node)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v7
+      # Node at mise.toml's version, the one the hook's web leg runs.
+      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
-          node-version: ${{ steps.node.outputs.version }}
+          version: 2026.10.2
+          install_args: node
+          # A publishing workflow restores no cache another run could have written.
+          cache: false
       - run: dart run tool/engine.dart fetch --conformance --web
       - run: |
           (cd tool/web && npm ci --ignore-scripts)
@@ -85,13 +88,14 @@ jobs:
   release:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && inputs.createRelease
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write # the tag and the release
       actions: write # dispatching the publish run on the tag
     steps:
-      - uses: actions/checkout@v7
+      # Keeps its credentials: this job pushes the tag.
+      - uses: actions/checkout@v7 # zizmor: ignore[artipacked]
 
       - name: Read the package's name and version
         id: package
@@ -111,6 +115,7 @@ jobs:
       # The section under `## <version>`, up to the next heading of that level.
       - name: Take the release notes from the CHANGELOG
         env:
+          NAME: ${{ steps.package.outputs.name }}
           VERSION: ${{ steps.package.outputs.version }}
         run: |
           awk -v v="$VERSION" '
@@ -118,7 +123,7 @@ jobs:
             /^## / { if (f) exit }
             f
           ' CHANGELOG.md | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
-          printf '\nhttps://pub.dev/packages/%s/versions/%s\n' "${{ steps.package.outputs.name }}" "$VERSION" >> "$RUNNER_TEMP/notes.md"
+          printf '\nhttps://pub.dev/packages/%s/versions/%s\n' "$NAME" "$VERSION" >> "$RUNNER_TEMP/notes.md"
 
       - name: Tag, release, and hand over to the publish run
         env:
@@ -140,7 +145,7 @@ jobs:
   publish:
     needs: verify
     if: github.event_name == 'push' || !inputs.createRelease
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -152,13 +157,16 @@ jobs:
           echo "::error::pub.dev only accepts a publish from a tag. Run this on the tag (Use workflow from → Tags), or turn createRelease on."
           exit 1
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-      - name: Read the pinned Node version
-        id: node
-        run: echo "version=$(bash scripts/mise_pin.sh node)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ steps.node.outputs.version }}
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      # Node at mise.toml's version, the one the hook's web leg runs.
+      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+        with:
+          version: 2026.10.2
+          install_args: node
+          # A publishing workflow restores no cache another run could have written.
+          cache: false
       - run: dart pub get
       - run: dart run tool/engine.dart fetch --web
       - name: The web backend's engine files, which the package carries
@@ -171,5 +179,5 @@ jobs:
           grep -q 'engine.core.wasm' dry-run.txt
           grep -q 'Package has 0 warnings' dry-run.txt
       - name: pub.dev's own reader accepts it
-        run: bash scripts/check-pub-dev.sh
+        run: bash tool/check-pub-dev.sh
       - run: dart pub publish --force

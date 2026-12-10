@@ -43,7 +43,7 @@ String libraryFor(String triple) => switch (triple) {
 };
 
 /// `engine.json`: the engine release these bindings pin, every archive's
-/// sha256 as the release's signed manifest gave it (`scripts/pin-engine.sh`
+/// sha256 as the release's signed manifest gave it (`tool/pin-engine.sh`
 /// checked the signature and wrote this file), and where to download from.
 class EnginePin {
   EnginePin._(this.json);

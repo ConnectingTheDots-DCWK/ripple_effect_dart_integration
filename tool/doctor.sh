@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# `mise run doctor`: this machine against what the repository says it needs,
-# and the command that fixes each thing it lacks.
+# `mise run doctor`: this machine against what the repository needs beyond
+# mise.toml, and the command that fixes each thing it lacks. mise.toml's pins
+# and the installed git hooks are `ctd-doctor`'s (the harness); this is the
+# rest.
 #
-# It reads the pins rather than knowing them — mise.toml through
-# scripts/mise_pin.sh, and the files that keep their own — and holds a machine
-# to two tiers. **Required** is what working on this repository at all needs:
+# It reads the pins rather than knowing them — .fvmrc and the pubspec's floor
+# — and holds a machine to two tiers. **Required** is what working on this repository at all needs:
 # a commit runs the hooks, a push runs the suite. A miss there fails. The rest
 # belongs to one group (a platform, a maintainer's task) and only warns.
 #
-# It probes with mise's shims first on PATH, as the secret-scan hook puts
+# It probes with mise's shims first on PATH, as tool/hook.sh puts
 # them, and with mise's auto-install off: a shim installs a pin it lacks the
 # first time it runs, and a check should report that rather than download it.
 #
@@ -54,29 +55,11 @@ tool() {
   fi
 }
 
-# pin <required> <mise.toml key> <command> [version flag]
-pin() {
-  local required=$1 key=$2 command=$3 flag=${4:---version} wanted found
-  wanted=$(bash scripts/mise_pin.sh "$key")
-  found=$(have "$command" && version_of "$command" "$flag")
-  if [ "$found" = "$wanted" ]; then
-    row 1 "$required" "$command" "$wanted" 'mise install'
-  else
-    row 0 "$required" "$command" "${found:-missing}, wants $wanted" 'mise install'
-  fi
-}
-
 # check <required> <name> <fix> <test...>
 check() {
   local required=$1 name=$2 fix=$3
   shift 3
   if "$@" > /dev/null 2>&1; then row 1 "$required" "$name" '' "$fix"; else row 0 "$required" "$name" '' "$fix"; fi
-}
-
-hooks_installed() {
-  local dir
-  dir=$(git rev-parse --git-path hooks) || return 1
-  grep -q pre-commit "$dir/pre-commit" 2> /dev/null && grep -q pre-commit "$dir/pre-push" 2> /dev/null
 }
 
 report() {
@@ -90,9 +73,6 @@ report() {
     printf '\n✗ is needed to work on this repository at all; ! only by the group it is in.\n'
   fi
 }
-
-windows=0
-case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) windows=1 ;; esac
 
 # --- This repository ----------------------------------------------------------
 
@@ -111,26 +91,17 @@ check 1 "Flutter $flutter_pin (.fvmrc)" "fvm install $flutter_pin" test -x "$fvm
 dart_found=$(have dart && version_of dart --version)
 row "$(at_least "$dart_found" "$dart_floor" && echo 1 || echo 0)" 1 "dart on PATH" "${dart_found:-missing}, the pubspec wants $dart_floor or later" \
   "export PATH=\"$fvm_sdk/bin:\$PATH\""
-pin 1 node node
 # The hook's web leg runs the suite in Chrome.
 if have google-chrome || have chromium || have chromium-browser || [ -n "${CHROME_EXECUTABLE:-}" ]; then
   row 1 1 Chrome '' ''
 else
   row 0 1 Chrome missing 'install Chrome or Chromium, or set CHROME_EXECUTABLE'
 fi
-pin 1 aqua:jqlang/jq jq
-pin 1 aqua:trufflesecurity/trufflehog trufflehog
-if [ "$windows" = 1 ]; then
-  tool 1 pre-commit 'pip install pre-commit' pre-commit --version
-else
-  pin 1 aqua:pre-commit/pre-commit pre-commit
-fi
-check 1 'hooks installed' 'pre-commit install --hook-type pre-commit --hook-type pre-push' hooks_installed
 
 section 'the web backend (tool/web)'
 check 0 'its packages installed' '(cd tool/web && npm ci --ignore-scripts)' test -d tool/web/node_modules
 
-section 'pinning an engine (scripts/pin-engine.sh)'
+section 'pinning an engine (tool/pin-engine.sh)'
 tool 0 curl 'your package manager: curl' curl --version
 openssl_major=$(have openssl && version_of openssl version | cut -d. -f1)
 row "$([ "${openssl_major:-0}" -ge 3 ] && echo 1 || echo 0)" 0 'OpenSSL 3' "${openssl_major:+$(version_of openssl version)}" 'your package manager: openssl 3'
