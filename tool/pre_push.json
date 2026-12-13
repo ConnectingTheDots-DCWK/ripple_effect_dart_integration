@@ -1,0 +1,18 @@
+{
+  "steps": [
+    {
+      "name": "format, analysis and the suite in both variants, on the VM and in Chrome",
+      "paths": [
+        "lib/**",
+        "test/**",
+        "hook/**",
+        "tool/**",
+        "example/*.dart",
+        "pubspec.yaml",
+        "engine.json",
+        "analysis_options.yaml"
+      ],
+      "run": ["bash", "tool/hook.sh", "bash", "tool/check.sh"]
+    }
+  ]
+}

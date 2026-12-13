@@ -6,5 +6,5 @@ than in an issue. You will get an answer within a week.
 
 What is in scope: the bindings in this repository, and how they download and
 verify the engine (`hook/build.dart`, `tool/engine.dart`,
-`scripts/pin-engine.sh`). A problem in the engine itself is welcome here too,
+`tool/pin-engine.sh`). A problem in the engine itself is welcome here too,
 and is passed on to where it is fixed.

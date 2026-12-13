@@ -9,7 +9,7 @@
 # the rename nor the signature touches and in which the two variants differ.
 # `otool` reads them, so nothing but Xcode's own tools is needed.
 #
-#   scripts/check-ios.sh [python|no-python]
+#   tool/check-ios.sh [python|no-python]
 #
 # The device app is built --no-codesign; running it on a device is not
 # required, as with check-android.sh. **The simulator is not built here**: the

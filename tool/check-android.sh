@@ -7,7 +7,7 @@
 # compared is the code and the read-only data, `.text` and `.rodata`, which
 # a strip never touches and in which the two variants differ.
 #
-#   scripts/check-android.sh [python|no-python]
+#   tool/check-android.sh [python|no-python]
 #
 # Needs Flutter, an Android SDK (ANDROID_HOME) with its NDK, and a JDK 17.
 set -euo pipefail

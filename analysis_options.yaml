@@ -1,6 +1,16 @@
+# Pure-Dart package (no Flutter): from the harness's analysis_options.pure.yaml.
+# Source of truth: the ctd Dart rule; if this file and the rule disagree, the
+# rule wins.
+#
+# `lints`, not `flutter_lints`: a Flutter-assuming ruleset is the first way a
+# Flutter dependency sneaks into a pure package. Run as
+# `dart analyze --fatal-infos lib test hook tool example` (tool/check.sh).
 include: package:lints/recommended.yaml
 
 analyzer:
+  # Not ours to analyse here: fetched engines and fixtures (out/), the Flame
+  # example (a Flutter app with its own analysis_options.yaml), and the
+  # generator (a package of its own, on hooks 2.x).
   exclude:
     - out/**
     - example/flame_player/**
@@ -8,3 +18,12 @@ analyzer:
   language:
     strict-casts: true
     strict-raw-types: true
+    strict-inference: true
+
+linter:
+  rules:
+    unawaited_futures: true
+    # Published to pub.dev, so the Dart rule wants public_member_api_docs; on,
+    # it reports 555 undocumented members (mostly the backends' classes the
+    # facades export). TODO(2026-12-10): document them, then turn it on.
+    # public_member_api_docs: true

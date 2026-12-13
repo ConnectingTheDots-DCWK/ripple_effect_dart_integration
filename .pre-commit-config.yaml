@@ -1,29 +1,32 @@
-# Hooks for ripple_effect_dart_integration.
+# Setup, once per clone:
+#   pre-commit install --hook-type pre-commit --hook-type pre-push --hook-type commit-msg
+# Pre-commit stays fast; the suite in both variants runs at pre-push
+# (tool/pre_push.json), and `bash tool/check.sh` runs everything, as CI does.
 #
-#   pre-commit install --hook-type pre-commit --hook-type pre-push   once, per clone
-#   pre-commit run --all-files                                       to sweep the tree
-#
-# The secret scan is TruffleHog over what is staged, at the version mise.toml
-# pins — `mise install` puts it and every other tool the hooks run on the
-# machine, and `mise run doctor` says what is missing. Without it the hook
-# fails and says so rather than letting the commit through unscanned. CI's
-# `.github/workflows/secrets.yml` runs the same scan over everything pushed.
-#
-# Formatting is checked, never applied: a hook that rewrites a file under you
-# turns one failed commit into two. `dart format .` by hand.
+# Dart hooks go through `bash tool/hook.sh`, which finds fvm however git was
+# started and clears the GIT_DIR/GIT_INDEX_FILE a worktree commit hands its
+# hooks. `fvm dart`, never a bare `dart`: the SDK is pinned in .fvmrc.
+default_stages: [pre-commit]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v5.0.0   # keep current with `pre-commit autoupdate`
     hooks:
+      # Markdown is excluded: two trailing spaces are a hard break. The
+      # interop is generated (tool/generate) and never edited.
       - id: trailing-whitespace
-        exclude: ^lib/src/interop/
+        exclude: (\.md$|^lib/src/interop/)
+      # The platform runners are `flutter create`'s output, kept as written.
       - id: end-of-file-fixer
+        exclude: ^example/flame_player/(android|ios|linux|macos|windows|web)/
       - id: check-yaml
       - id: check-json
       - id: check-merge-conflict
       - id: check-case-conflict
       - id: mixed-line-ending
+        args: ['--fix=lf']
+      # Stricter than the org's 1024: the package ships to pub.dev, and
+      # nothing committed here should come near it.
       - id: check-added-large-files
         args: ['--maxkb=512']
 
@@ -33,28 +36,34 @@ repos:
       - id: codespell
         # WIT is the component model's interface language, not a typo.
         args: ['--ignore-words-list=wit']
+        # Generated (the interop, the layout record), a lockfile, and the
+        # platform runners `flutter create` wrote.
         exclude: ^(lib/src/interop/|test/layout\.(json|g\.dart)$|tool/web/package-lock\.json$|example/flame_player/(android|ios|linux|macos|windows|web)/)
+
+  - repo: https://github.com/ConnectingTheDots-DCWK/ctd_harness
+    rev: v0.1.4   # keep current with `pre-commit autoupdate`
+    hooks:
+      - id: ctd-commit-msg
+      - id: ctd-branch-name
+      - id: ctd-scan-secrets   # pre-commit stage
+      - id: ctd-pre-push       # pre-push stage: tool/pre_push.json
+      - id: ctd-lint-claude-md
+      - id: ctd-check-changelog
+      - id: ctd-check-version
 
   - repo: local
     hooks:
-      - id: trufflehog
-        name: secret scan
-        entry: bash tool/trufflehog/scan.sh
-        language: system
-        pass_filenames: false
-        always_run: true
-
+      # Checked, never applied: a hook that rewrites a file under you turns one
+      # failed commit into two. `fvm dart format .` by hand.
       - id: dart-format
         name: dart format (check)
-        entry: dart format --set-exit-if-changed --output=none
+        entry: bash tool/hook.sh fvm dart format --output=none --set-exit-if-changed
         language: system
         types: [dart]
 
-      # Analysis and the whole suite in both variants before a push.
-      - id: test
-        name: analyze and test
-        entry: bash tool/pre_push.sh
+      - id: dart-analyze
+        name: dart analyze
+        entry: bash tool/hook.sh fvm dart analyze --fatal-infos lib test hook tool example
         language: system
+        types: [dart]
         pass_filenames: false
-        always_run: true
-        stages: [pre-push]
